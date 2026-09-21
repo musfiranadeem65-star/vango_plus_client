@@ -20,6 +20,7 @@ import {
 import { useAuth } from "@/components/auth/AuthProvider";
 import { AddGuardianDrawer } from "@/components/parent/AddGuardianDrawer";
 import { getPlanById } from "@/lib/subscription/plans";
+import { createGuardian } from "@/services/guardianService";
 
 import {
   getStudentsByParentId,
@@ -151,6 +152,8 @@ export default function MyChildrenPage() {
 
   const [addChildOpen, setAddChildOpen] = useState(false);
   const [guardianDrawerOpen, setGuardianDrawerOpen] = useState(false);
+  const [isSavingGuardian, setIsSavingGuardian] = useState(false);
+  const [guardianError, setGuardianError] = useState(null);
 
   const [formName, setFormName] = useState("");
   const [formGrade, setFormGrade] = useState("");
@@ -167,11 +170,10 @@ export default function MyChildrenPage() {
     children.find((child) => child.id === selectedId) || null;
 
   const canAddChild =
-    Boolean(subscription) && children.length < maxChildren;
+    Boolean(user?.id) &&
+    (!subscription || !plan || children.length < maxChildren);
 
-  const limitMessage = !subscription
-    ? "Subscribe to a plan to add children."
-    : children.length >= maxChildren
+  const limitMessage = subscription && plan && children.length >= maxChildren
       ? `Your ${plan?.name} plan allows up to ${maxChildren} ${
           maxChildren === 1 ? "child" : "children"
         }. Upgrade to add more.`
@@ -606,8 +608,52 @@ export default function MyChildrenPage() {
     }
   }
 
-  async function handleSaveGuardian() {
-    return Promise.resolve();
+  async function handleSaveGuardian(data) {
+    if (!user?.id || !selected) {
+      setGuardianError("Unable to identify the selected child or parent.");
+      return;
+    }
+
+    setIsSavingGuardian(true);
+    setGuardianError(null);
+
+    try {
+      const createdGuardian = await createGuardian({
+        userId: Number(user.id),
+        name: data.name,
+        relation: data.relation,
+        phone: data.phone,
+        status: "Pending",
+        note: data.note,
+        identityDocument: data.identityDocument,
+      });
+
+      const guardian = {
+        ...createdGuardian,
+        initials: getInitials(createdGuardian.name),
+      };
+
+      setChildren((current) =>
+        current.map((child) =>
+          child.id === selected.id
+            ? {
+                ...child,
+                guardians: [...child.guardians, guardian],
+              }
+            : child
+        )
+      );
+
+      setGuardianDrawerOpen(false);
+    } catch (error) {
+      setGuardianError(
+        error instanceof Error
+          ? error.message
+          : "Unable to add guardian."
+      );
+    } finally {
+      setIsSavingGuardian(false);
+    }
   }
 
   /* -------------------------------------------------------
@@ -1055,6 +1101,8 @@ export default function MyChildrenPage() {
           setGuardianDrawerOpen(false)
         }
         onSave={handleSaveGuardian}
+        saving={isSavingGuardian}
+        error={guardianError}
       />
     </div>
   );

@@ -3,11 +3,16 @@
 import { useEffect, useState } from "react";
 import { Info, Phone, Star } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { getDriverById } from "@/services/driverService";
 import { getRouteStops } from "@/services/routeService";
-import { getStudentSchedule, getStudentsByParentId } from "@/services/studentService";
+import {
+  getDriverDetails,
+  getRouteDetails,
+  getStudentRouteAssignments,
+  getStudentSchedule,
+  getStudentsByParentId,
+  type DriverDetail,
+} from "@/services/studentService";
 import { getUserByEmail } from "@/services/userService";
-import type { Driver } from "@/types/driver";
 import type { RouteStop } from "@/types/route";
 import type { Student } from "@/types/student";
 
@@ -33,8 +38,8 @@ function getInitials(name: string): string {
     : `${parts[0][0]}${parts.at(-1)?.[0] ?? ""}`.toUpperCase();
 }
 
-function getDriverRating(driver: Driver): string | number {
-  return (driver as Driver & { rating?: string | number }).rating ?? "-";
+function getDriverRating(driver: DriverDetail): string | number {
+  return (driver as DriverDetail & { rating?: string | number }).rating ?? "-";
 }
 
 function mapStops(routeStops: RouteStop[]): Stop[] {
@@ -53,7 +58,7 @@ export default function TransportSchedulePage() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [stops, setStops] = useState<Stop[]>([]);
   const [routeBadge, setRouteBadge] = useState("");
-  const [driver, setDriver] = useState<Driver | null>(null);
+  const [driver, setDriver] = useState<DriverDetail | null>(null);
   const [loadingChildren, setLoadingChildren] = useState(true);
   const [loadingSchedule, setLoadingSchedule] = useState(false);
   const [loadingDriver, setLoadingDriver] = useState(false);
@@ -99,6 +104,43 @@ export default function TransportSchedulePage() {
       setStops([]);
       setDriver(null);
       try {
+        const assignments = await getStudentRouteAssignments();
+        const assignment = assignments.find(
+          (item) => Number(item.studentId) === studentId
+        );
+        const assignmentStatus = String(assignment?.status ?? "")
+          .trim()
+          .toLowerCase();
+
+        if (assignment && (!assignmentStatus || assignmentStatus === "active")) {
+          const route = await getRouteDetails(Number(assignment.routeId));
+          let routeStops = route.routeStops ?? [];
+
+          if (!routeStops.length) {
+            routeStops = await getRouteStops(Number(assignment.routeId));
+          }
+
+          if (!active) return;
+          setStops(mapStops(routeStops));
+          setRouteBadge(route.name ?? "");
+
+          if (route.driverId) {
+            setLoadingDriver(true);
+            try {
+              const loadedDriver = await getDriverDetails(Number(route.driverId));
+              if (active) setDriver(loadedDriver);
+            } catch (cause) {
+              if (active) {
+                setError(cause instanceof Error ? cause.message : "Unable to load driver details.");
+              }
+            } finally {
+              if (active) setLoadingDriver(false);
+            }
+          }
+
+          return;
+        }
+
         const schedule = await getStudentSchedule(studentId);
         let scheduleStops = schedule.stops;
         if (!scheduleStops.length && schedule.routeId) {
@@ -110,7 +152,7 @@ export default function TransportSchedulePage() {
         if (schedule.driverId) {
           setLoadingDriver(true);
           try {
-            const loadedDriver = await getDriverById(schedule.driverId);
+            const loadedDriver = await getDriverDetails(schedule.driverId);
             if (active) setDriver(loadedDriver);
           } catch (cause) {
             if (active) setError(cause instanceof Error ? cause.message : "Unable to load driver details.");
