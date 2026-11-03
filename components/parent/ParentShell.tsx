@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ChatWidget } from "@/components/chat/ChatWidget";
 import { ParentMobileNav } from "@/components/parent/ParentMobileNav";
 import { ParentSidebar } from "@/components/parent/ParentSidebar";
 import { ParentTopNavbar } from "@/components/parent/ParentTopNavbar";
@@ -38,6 +39,8 @@ export function ParentShell({ children }: { children: React.ReactNode }) {
         <main className="flex-1 px-4 pb-28 pt-6 md:px-10 md:pb-10">{children}</main>
         <ParentMobileNav />
       </div>
+
+      <ChatWidget />
     </div>
   );
 }

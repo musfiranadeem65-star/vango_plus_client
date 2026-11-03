@@ -14,7 +14,6 @@ import {
   UserCog,
   X,
   Phone,
-  CalendarOff,
 } from "lucide-react";
 
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -690,13 +689,9 @@ export default function MyChildrenPage() {
             Add Child
           </button>
 
-          {limitMessage ? (
+          {limitMessage && (
             <p className="font-[family-name:var(--font-inter)] text-xs font-medium text-tertiary">
               {limitMessage}
-            </p>
-          ) : (
-            <p className="font-[family-name:var(--font-inter)] text-xs font-medium text-on-surface-variant">
-              {children.length} of {maxChildren} children used
             </p>
           )}
         </div>
@@ -958,15 +953,6 @@ export default function MyChildrenPage() {
                 </ul>
               )}
             </div>
-
-            {/* ABSENCE */}
-            <button
-              type="button"
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-tertiary-fixed bg-tertiary-fixed/40 py-2.5 text-sm font-semibold text-tertiary transition hover:bg-tertiary-fixed/60"
-            >
-              <CalendarOff size={16} />
-              Report Absence for Today
-            </button>
 
           </aside>
         ) : null}

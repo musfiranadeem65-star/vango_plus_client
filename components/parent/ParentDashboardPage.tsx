@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
-  AlertTriangle,
   CalendarDays,
   CheckCircle2,
   Headset,
@@ -17,6 +17,21 @@ import { SubscribePlansModal } from "@/components/parent/SubscribePlansModal";
 import { getActiveParentSubscription } from "@/lib/auth/types";
 import { PARENT_PROFILE } from "@/lib/parent/constants";
 import { formatPkr } from "@/lib/subscription/plans";
+import {
+  getRouteDetails,
+  getStudentRouteAssignments,
+  getStudentsByParentId,
+} from "@/services/studentService";
+import {
+  getSubscriptionPlans,
+  type SubscriptionPlan,
+} from "@/services/subscriptionService";
+import {
+  createGuardian,
+  type GuardianPayload,
+} from "@/services/guardianService";
+import type { Student } from "@/types/student";
+import type { StudentRouteAssignment } from "@/services/studentService";
 
 type TripPhase = "waiting" | "picked_up" | "dropped";
 
@@ -31,44 +46,80 @@ interface ChildTrip {
   phase: TripPhase;
 }
 
-const initialChildren: ChildTrip[] = [
-  {
-    id: "leo",
-    name: "Leo",
-    route: "Route #42B",
-    initials: "L",
-    accent: "blue",
-    pickup: "7:45 AM",
-    drop: "8:15 AM",
-    phase: "picked_up",
-  },
-  {
-    id: "maya",
-    name: "Maya",
-    route: "Route #15A",
-    initials: "M",
-    accent: "teal",
-    pickup: "7:50 AM",
-    drop: "8:20 AM",
-    phase: "dropped",
-  },
-  {
-    id: "sam",
-    name: "Sam",
-    route: "Route #28C",
-    initials: "S",
-    accent: "slate",
-    pickup: "7:55 AM",
-    drop: "8:25 AM",
-    phase: "waiting",
-  },
-];
-
 const accentAvatar: Record<ChildTrip["accent"], string> = {
   blue: "bg-primary-fixed text-primary",
   teal: "bg-secondary-container text-on-secondary-container",
   slate: "bg-surface-container text-on-surface-variant",
 };
+
+function formatTime(time?: string | null): string {
+  if (!time) {
+    return "—";
+  }
+
+  const match = time.match(/(\d{1,2}):(\d{2})/);
+
+  if (!match) {
+    return time;
+  }
+
+  let hours = Number(match[1]);
+  const minutes = match[2];
+  const period = hours >= 12 ? "PM" : "AM";
+
+  if (hours === 0) {
+    hours = 12;
+  } else if (hours > 12) {
+    hours -= 12;
+  }
+
+  return `${hours}:${minutes} ${period}`;
+}
+
+function getInitials(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+}
+
+async function mapStudentToTrip(
+  student: Student,
+  accent: ChildTrip["accent"],
+  assignments: StudentRouteAssignment[]
+): Promise<ChildTrip> {
+  const assignment = assignments.find(
+    (item) => Number(item.studentId) === student.id
+  );
+  let routeName = "No Route Assigned";
+
+  if (assignment?.routeId) {
+    try {
+      const routeDetails = await getRouteDetails(
+        Number(assignment.routeId)
+      );
+      routeName = routeDetails.name || "Assigned Route";
+    } catch (error) {
+      console.error("Unable to load child route:", error);
+      routeName = "Assigned Route";
+    }
+  }
+
+  return {
+    id: String(student.id),
+    name: student.name,
+    route: routeName,
+    initials: getInitials(student.name),
+    accent,
+    pickup: formatTime(assignment?.pickupTime),
+    drop: formatTime(assignment?.dropoffTime),
+    phase: "waiting",
+  };
+}
 
 const phaseBadge: Record<TripPhase, { label: string; className: string }> = {
   waiting: {
@@ -172,18 +223,131 @@ function ChildTripCard({
 }
 
 export default function ParentDashboardPage() {
-  const { user, subscribe } = useAuth();
+  const { user } = useAuth();
+  const router = useRouter();
   const firstName = user?.name?.trim().split(/\s+/)[0] ?? PARENT_PROFILE.firstName;
   const subscription = getActiveParentSubscription(user);
 
-  const [children, setChildren] = useState<ChildTrip[]>(initialChildren);
+  const [children, setChildren] = useState<ChildTrip[]>([]);
+  const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
+  const [isLoadingChildren, setIsLoadingChildren] = useState(true);
+  const [childrenError, setChildrenError] = useState("");
   const [planModalOpen, setPlanModalOpen] = useState(false);
   const [guardianDrawerOpen, setGuardianDrawerOpen] = useState(false);
+  const [guardianSaving, setGuardianSaving] = useState(false);
+  const [guardianError, setGuardianError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadPlans() {
+      try {
+        const plansData = await getSubscriptionPlans();
+
+        if (active) {
+          setPlans(plansData);
+        }
+      } catch (error) {
+        console.error("Unable to load subscription plans:", error);
+      }
+    }
+
+    loadPlans();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const parentUserId = Number(user?.id);
+    let active = true;
+
+    async function loadChildren() {
+      setIsLoadingChildren(true);
+      setChildrenError("");
+
+      try {
+        if (!Number.isFinite(parentUserId) || parentUserId <= 0) {
+          throw new Error("Unable to identify the logged-in parent.");
+        }
+
+        const [students, assignments] = await Promise.all([
+          getStudentsByParentId(parentUserId),
+          getStudentRouteAssignments(),
+        ]);
+        const mappedChildren = await Promise.all(
+          students.map((student, index) =>
+            mapStudentToTrip(
+              student,
+              (["blue", "teal", "slate"] as const)[index % 3],
+              assignments
+            )
+          )
+        );
+
+        if (active) {
+          setChildren(mappedChildren);
+        }
+      } catch (error) {
+        if (active) {
+          setChildren([]);
+          setChildrenError(
+            error instanceof Error
+              ? error.message
+              : "Unable to load your children."
+          );
+        }
+      } finally {
+        if (active) {
+          setIsLoadingChildren(false);
+        }
+      }
+    }
+
+    loadChildren();
+
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
 
   function setPhase(id: string, phase: TripPhase) {
     setChildren((prev) =>
       prev.map((child) => (child.id === id ? { ...child, phase } : child))
     );
+  }
+
+  async function handleSaveGuardian(
+    payload: Omit<GuardianPayload, "status" | "userId">
+  ) {
+    const userId = Number(user?.id);
+
+    if (!Number.isFinite(userId) || userId <= 0) {
+      setGuardianError("Unable to determine your account. Please refresh and try again.");
+      return;
+    }
+
+    setGuardianError(null);
+    setGuardianSaving(true);
+
+    try {
+      await createGuardian({
+        ...payload,
+        userId,
+        status: "Pending",
+        note: payload.note ?? "",
+      });
+      setGuardianDrawerOpen(false);
+    } catch (error) {
+      setGuardianError(
+        error instanceof Error
+          ? error.message
+          : "Unable to save guardian."
+      );
+    } finally {
+      setGuardianSaving(false);
+    }
   }
 
   const quickActions = [
@@ -203,13 +367,18 @@ export default function ParentDashboardPage() {
       label: "View Schedule",
       icon: CalendarDays,
       tone: "bg-tertiary-fixed text-on-tertiary-fixed-variant",
-      onClick: undefined,
+      onClick: () => router.push("/parent/schedule"),
     },
     {
       label: "Contact Support",
       icon: Headset,
       tone: "bg-surface-container-high text-on-surface-variant",
-      onClick: undefined,
+      onClick: () =>
+        window.open(
+          "https://wa.me/923221846946",
+          "_blank",
+          "noopener,noreferrer"
+        ),
     },
   ];
 
@@ -256,29 +425,7 @@ export default function ParentDashboardPage() {
             Manage Plan
           </button>
         </section>
-      ) : (
-        <section className="flex flex-col gap-3 rounded-2xl border border-tertiary-fixed bg-tertiary-fixed/40 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
-            <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-tertiary-fixed text-tertiary">
-              <AlertTriangle size={18} />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-foreground">No Active Plan</h3>
-              <p className="mt-1 text-sm text-on-surface-variant">
-                Subscribe to a transport plan to start booking trips for your
-                children.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setPlanModalOpen(true)}
-            className="shrink-0 rounded-xl bg-tertiary px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 sm:self-center"
-          >
-            Choose a Plan
-          </button>
-        </section>
-      )}
+      ) : null}
 
       <section>
         <div className="flex items-center justify-between">
@@ -289,11 +436,25 @@ export default function ParentDashboardPage() {
             {children.length} children
           </span>
         </div>
-        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {children.map((child) => (
-            <ChildTripCard key={child.id} child={child} onSetPhase={setPhase} />
-          ))}
-        </div>
+        {isLoadingChildren ? (
+          <p className="mt-4 rounded-xl border border-border bg-surface p-6 text-center text-sm font-medium text-on-surface-variant">
+            Loading children...
+          </p>
+        ) : childrenError ? (
+          <p className="mt-4 rounded-xl border border-red-200 bg-red-50 p-6 text-center text-sm font-medium text-red-700">
+            {childrenError}
+          </p>
+        ) : children.length === 0 ? (
+          <p className="mt-4 rounded-xl border border-border bg-surface p-6 text-center text-sm font-medium text-on-surface-variant">
+            No children found.
+          </p>
+        ) : (
+          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {children.map((child) => (
+              <ChildTripCard key={child.id} child={child} onSetPhase={setPhase} />
+            ))}
+          </div>
+        )}
       </section>
 
       <section>
@@ -325,16 +486,20 @@ export default function ParentDashboardPage() {
       <SubscribePlansModal
         open={planModalOpen}
         onClose={() => setPlanModalOpen(false)}
-        onSubscribe={subscribe}
+        userId={Number(user?.id)}
+        plans={plans}
         currentPlanId={subscription?.planId}
       />
 
       <AddGuardianDrawer
         open={guardianDrawerOpen}
-        onClose={() => setGuardianDrawerOpen(false)}
-        onSave={async () => {
+        onClose={() => {
           setGuardianDrawerOpen(false);
+          setGuardianError(null);
         }}
+        onSave={handleSaveGuardian}
+        saving={guardianSaving}
+        error={guardianError}
       />
     </div>
   );

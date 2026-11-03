@@ -545,3 +545,81 @@ The current implementation of VanGo Plus is built using:
 ## Appendix C: Summary
 
 VanGo Plus is a practical and modern transport management solution focused on safety, communication, and operational clarity. It demonstrates the use of web-based system design, role-based interfaces, and digital service management in a real-world educational transport environment.
+
+## Appendix D: Important Source Code Explanation
+
+The following source files represent the main implementation areas of the VanGo Plus system. Code screenshots of these files can be included in the report to demonstrate the authentication flow, parent portal, admin layout, and backend communication.
+
+### D.1 Login Page
+
+**File:** `app/(auth)/login/page.tsx`
+
+This file implements the user login interface for VanGo Plus. It is a client-side Next.js component because it manages form values, validation, loading state, and user interaction in the browser.
+
+The component stores the email, password, remember-me selection, validation errors, submission error, and loading status using React `useState`. When the login form is submitted, the `handleSubmit` function prevents the default browser submission and validates both fields through `validateEmail` and `validatePassword`. If validation fails, the relevant error messages are shown beside the form inputs.
+
+After successful validation, the page calls the `login` function received from `AuthProvider`. The email, password, and remember-me value are passed to the authentication layer. While the request is running, the submit button is disabled and its label changes to `Signing in...`. If authentication fails, the returned error is displayed in an alert area.
+
+The page also provides a link to password recovery and registration. The demo account buttons use `DEMO_ACCOUNTS` and automatically fill the login form with sample credentials. This makes it easier to test different roles, such as parent and administrator, during the demonstration.
+
+**Main concepts demonstrated:** React state management, form submission, client-side validation, authentication service integration, error handling, and role-based demo login.
+
+**Suggested screenshot caption:** *Figure D.1: Login page implementation with validation and authentication handling.*
+
+### D.2 Parent Dashboard Page
+
+**File:** `components/parent/ParentDashboardPage.tsx`
+
+This file contains the main dashboard used by a parent. It displays the logged-in parent greeting, active subscription information, children transport cards, trip status, and quick actions.
+
+The component obtains the current user from `useAuth` and uses React state to manage children, subscription plans, loading state, errors, guardian drawer visibility, subscription modal visibility, and guardian-saving status. The `useEffect` hooks load subscription plans and children data when the page opens or when the logged-in user changes.
+
+Children are loaded through `getStudentsByParentId`, while route assignments are loaded through `getStudentRouteAssignments`. The `mapStudentToTrip` function combines student data with route assignment data and obtains route details through `getRouteDetails`. It also formats pickup and drop-off times and generates initials for each child.
+
+Each child is rendered through the reusable `ChildTripCard` component. The card shows the child name, assigned route, pickup time, drop-off time, and current trip phase. The parent can update the displayed phase between Waiting, Picked Up, and Dropped Safely using the action buttons.
+
+The dashboard also provides four quick actions: adding a guardian, managing the subscription fee, viewing the transport schedule, and contacting support. The guardian form calls `createGuardian` and assigns the new guardian a pending status. The subscription modal receives the available plans and the parent’s current plan so that the parent can manage the subscription from the dashboard.
+
+**Main concepts demonstrated:** React hooks, asynchronous data loading, API service integration, child-route data mapping, conditional rendering, local UI state, modal and drawer control, and parent transport tracking.
+
+**Suggested screenshot caption:** *Figure D.2: Parent dashboard implementation showing child tracking, subscription status, and quick actions.*
+
+### D.3 Admin Shell
+
+**File:** `components/admin/AdminShell.tsx`
+
+This file defines the common layout wrapper for administrator pages. It provides a consistent structure containing the desktop sidebar, top navigation bar, page content area, and mobile navigation.
+
+The component uses the `sidebarOpen` state to control the mobile sidebar. On large screens, the `AdminSidebar` is displayed permanently. On smaller screens, the sidebar is initially hidden and slides into view when the menu is opened. A semi-transparent overlay is displayed behind the open sidebar, and clicking the overlay closes the menu.
+
+The `cn` utility combines conditional Tailwind CSS classes. It applies either `translate-x-0` or `-translate-x-full` to animate the mobile sidebar into or out of view. The `AdminTopNavbar` receives an `onMenuClick` callback, while the mobile sidebar receives an `onNavigate` callback so that navigation automatically closes the menu.
+
+The `children` prop represents the content of the current admin route. This allows the same shell to be reused by the dashboard, students, drivers, routes, guardians, subscriptions, and settings pages without duplicating layout code.
+
+**Main concepts demonstrated:** reusable layout components, responsive design, conditional rendering, mobile navigation, state-controlled menus, prop callbacks, and component composition.
+
+**Suggested screenshot caption:** *Figure D.3: Reusable admin shell with responsive sidebar, top navigation, and page content area.*
+
+### D.4 Student Service
+
+**File:** `services/studentService.ts`
+
+This file acts as the service layer between the frontend and the backend student and transport APIs. It centralizes HTTP requests so that UI components do not need to directly manage API URLs and request configuration.
+
+The service uses a common `API_BASE_URL` and the browser `fetch` function. It provides functions for retrieving all students, retrieving students by parent ID, retrieving one student, creating a student, updating a student, and retrieving student-related transport information.
+
+The `getStudentsByParentId` function requests the children associated with a specific parent. It checks network failures, HTTP status codes, and JSON parsing errors. It also supports multiple response formats, including a direct array and wrapped responses using `data`, `students`, or `items`.
+
+The `normalizeStudents` helper converts backend records into the standard `Student` type. It supports different property naming conventions, such as `id` and `Id`, and rejects records that do not contain a valid ID or student name. This protects the frontend from inconsistent or incomplete backend data.
+
+Additional functions retrieve route assignments, route details, driver details, guardian details, and student schedules. The service also converts route stops into a consistent format and handles a missing schedule with an empty stop list when the backend returns a 404 response.
+
+The `createStudent` and `updateStudent` functions use POST and PUT requests respectively. They check the expected HTTP response codes and extract a backend error message when available. This gives the interface a clear error response when a student record cannot be created or updated.
+
+**Main concepts demonstrated:** REST API integration, asynchronous requests, HTTP error handling, response normalization, TypeScript interfaces, CRUD operations, and separation of frontend and backend responsibilities.
+
+**Suggested screenshot caption:** *Figure D.4: Student service layer for student records, schedules, routes, drivers, and guardians.*
+
+### D.5 Code-to-Module Relationship
+
+These four files work together across different layers of the application. The login page starts the authentication process. The parent dashboard consumes student and route data from the student service. The admin shell provides the reusable layout for administrator modules. The student service communicates with the backend and converts API responses into reliable frontend data structures. Together, they demonstrate the separation between presentation, application logic, layout, and data-access layers.

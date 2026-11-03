@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 
 import {
   Bus,
-  CalendarOff,
   CheckCircle2,
   ChevronRight,
   Clock,
@@ -237,9 +236,6 @@ export default function MyChildrenPage() {
     useState<string | null>(null);
 
   const [guardiansError, setGuardiansError] =
-    useState<string | null>(null);
-
-  const [absenceMessage, setAbsenceMessage] =
     useState<string | null>(null);
 
   const selected =
@@ -1034,28 +1030,6 @@ export default function MyChildrenPage() {
     );
   }
 
-  /*
-   * -------------------------------------------------------
-   * ABSENCE
-   * -------------------------------------------------------
-   */
-
-  async function handleReportAbsence() {
-    if (!selected) {
-      return;
-    }
-
-    setAbsenceMessage(null);
-
-    console.warn(
-      "[MyChildrenPage] Absence API is not available in the supplied services."
-    );
-
-    setAbsenceMessage(
-      "Absence reporting API is not connected yet."
-    );
-  }
-
   return (
     <div className="mx-auto flex max-w-[1400px] flex-col gap-6">
       {/* HEADER */}
@@ -1090,14 +1064,9 @@ export default function MyChildrenPage() {
             Add Child
           </button>
 
-          {limitMessage ? (
+          {limitMessage && (
             <p className="font-[family-name:var(--font-inter)] text-xs font-medium text-tertiary">
               {limitMessage}
-            </p>
-          ) : (
-            <p className="font-[family-name:var(--font-inter)] text-xs font-medium text-on-surface-variant">
-              {children.length} of{" "}
-              {maxChildren} children used
             </p>
           )}
         </div>
@@ -1482,27 +1451,6 @@ export default function MyChildrenPage() {
               )}
             </div>
 
-            {/* ABSENCE */}
-
-            <div>
-              <button
-                type="button"
-                onClick={() =>
-                  void handleReportAbsence()
-                }
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-tertiary-fixed bg-tertiary-fixed/40 py-2.5 text-sm font-semibold text-tertiary transition hover:bg-tertiary-fixed/60"
-              >
-                <CalendarOff size={16} />
-
-                Report Absence for Today
-              </button>
-
-              {absenceMessage ? (
-                <p className="mt-2 text-center text-xs font-medium text-tertiary">
-                  {absenceMessage}
-                </p>
-              ) : null}
-            </div>
           </aside>
         ) : null}
       </div>

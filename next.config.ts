@@ -5,6 +5,7 @@ import { fileURLToPath } from "url";
 const projectRoot = path.dirname(fileURLToPath(import.meta.url));
 
 const nextConfig: NextConfig = {
+  devIndicators: false,
   // Prevent Turbopack from picking the parent lockfile/workspace root,
   // which breaks page module loading in dev (ComponentMod.handler errors).
   turbopack: {

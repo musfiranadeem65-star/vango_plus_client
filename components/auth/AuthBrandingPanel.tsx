@@ -2,7 +2,7 @@ import { VanGoLogo } from "./VanGoLogo";
 
 export function AuthBrandingPanel() {
   return (
-    <div className="relative hidden lg:flex lg:w-1/2 flex-col justify-between overflow-hidden bg-gradient-to-br from-[#2e75b6] via-[#1e5a8f] to-[#0d9488] p-12 text-white">
+    <div className="relative hidden lg:flex lg:w-1/2 flex-col justify-between overflow-hidden bg-gradient-to-r from-primary-dark via-primary-dark to-primary p-12 text-white">
       <VanGoLogo />
 
       <div className="space-y-6">

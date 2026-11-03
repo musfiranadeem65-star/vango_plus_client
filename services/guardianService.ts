@@ -2,6 +2,20 @@ import type { Guardian, GuardianStatusPayload } from "@/types/guardian";
 
 const API_BASE_URL = "https://localhost:7270";
 
+export function getGuardianDocumentUrl(path: string | null | undefined): string | null {
+  const documentPath = path?.trim();
+  if (!documentPath) return null;
+
+  try {
+    const documentUrl = new URL(documentPath, API_BASE_URL);
+    return documentUrl.protocol === "http:" || documentUrl.protocol === "https:"
+      ? documentUrl.href
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface GuardianPayload {
   userId: number;
   name: string;
@@ -95,7 +109,9 @@ export async function updateGuardian(id: number, payload: GuardianPayload): Prom
   });
 
   if (res.status !== 204 && res.status !== 200) {
-    throw new Error(await getGuardianErrorMessage(res, "Unable to update guardian."));
+    throw new Error(
+      await getGuardianErrorMessage(res, `Unable to update guardian. HTTP ${res.status}.`)
+    );
   }
 }
 

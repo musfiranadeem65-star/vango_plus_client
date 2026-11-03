@@ -156,7 +156,7 @@ export function AddGuardianDrawer({
 
           <div>
             <label className="font-[family-name:var(--font-inter)] text-sm font-semibold text-foreground">
-              Identity Document (Driver&apos;s License or ID)
+              Identity Document (Guardian&apos;s License or ID)
             </label>
             <label className="mt-2 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-outline-variant bg-surface-bright px-4 py-8 text-center">
               <input

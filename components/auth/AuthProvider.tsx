@@ -12,7 +12,6 @@ import {
 import { ROLE_ROUTES } from "@/lib/auth/constants";
 import {
   registerUser,
-  updateSubscription,
 } from "@/lib/auth/mock-auth";
 import {
   clearAuthSession,
@@ -28,67 +27,136 @@ import {
   type UserRole,
 } from "@/lib/auth/types";
 
+import {
+  createSubscription,
+  getSubscriptionPlans,
+} from "@/services/subscriptionService";
+
 interface AuthContextValue {
   user: AuthUser | null;
   isLoading: boolean;
+
   login: (
     email: string,
     password: string,
     rememberMe: boolean
   ) => Promise<{ error?: string }>;
+
   register: (
     form: RegisterFormData,
     subscription?: ParentSubscription
   ) => Promise<{ error?: string }>;
-  subscribe: (subscription: ParentSubscription) => Promise<{ error?: string }>;
+
+  completeAuthentication: (user: AuthUser) => void;
+
+  subscribe: (
+    subscription: ParentSubscription
+  ) => Promise<{ error?: string }>;
+
   logout: () => void;
 }
 
-function normalizeRole(role: string | null | undefined): UserRole | null {
+function normalizeRole(
+  role: string | null | undefined
+): UserRole | null {
   if (!role || typeof role !== "string") return null;
+
   const normalized = role.trim().toLowerCase();
+
   if (normalized === "admin") return "admin";
   if (normalized === "parent") return "parent";
+
   return null;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
+export function AuthProvider({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const router = useRouter();
+
   const [session, setSession] = useState<{
     user: AuthUser | null;
     isLoading: boolean;
-  }>({ user: null, isLoading: true });
+  }>({
+    user: null,
+    isLoading: true,
+  });
+
   const { user, isLoading } = session;
 
+  const completeAuthentication = useCallback((authenticatedUser: AuthUser) => {
+    const normalizedUser = normalizeAuthUser(authenticatedUser);
+    if (!normalizedUser) {
+      throw new Error("Unable to establish an authenticated session.");
+    }
+
+    saveAuthSession(normalizedUser, true);
+    setSession({
+      user: normalizedUser,
+      isLoading: false,
+    });
+  }, []);
+
+  // ---------------------------------------------------------
+  // LOAD AUTH SESSION
+  // ---------------------------------------------------------
   useEffect(() => {
-    // One-time hydration from browser storage after mount. This must run in an
-    // effect (not a lazy initializer) to avoid an SSR/client hydration mismatch.
     const stored = getAuthSession();
+
     const normalizedRole = normalizeRole(stored?.role);
-    const valid = stored && normalizedRole && normalizedRole in ROLE_ROUTES
-      ? { ...stored, role: normalizedRole }
-      : null;
+
+    const valid =
+      stored &&
+      normalizedRole &&
+      normalizedRole in ROLE_ROUTES
+        ? {
+            ...stored,
+            role: normalizedRole,
+          }
+        : null;
+
     if (stored && !valid) {
       clearAuthSession();
     }
+
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSession({ user: valid, isLoading: false });
+    setSession({
+      user: valid,
+      isLoading: false,
+    });
   }, []);
 
+  // ---------------------------------------------------------
+  // LOGIN
+  // ---------------------------------------------------------
   const login = useCallback(
-    async (email: string, password: string, rememberMe: boolean) => {
-      const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL ?? "https://localhost:7270";
+    async (
+      email: string,
+      password: string,
+      rememberMe: boolean
+    ) => {
+      const apiBaseUrl =
+        process.env.NEXT_PUBLIC_API_URL ??
+        "https://localhost:7270";
 
       try {
-        const response = await fetch(`${apiBaseUrl}/api/User/login`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ email, password }),
-        });
+        const response = await fetch(
+          `${apiBaseUrl}/api/User/login`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              email,
+              password,
+            }),
+          }
+        );
 
         const responseBody = response.headers
           .get("content-type")
@@ -98,24 +166,42 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         if (response.ok) {
           const backendUser =
-            responseBody && typeof responseBody === "object"
+            responseBody &&
+            typeof responseBody === "object"
               ? (responseBody as Record<string, unknown>)
               : null;
 
-          console.log("[AuthProvider.login] Backend response:", responseBody);
-          console.log("[AuthProvider.login] backendUser.id:", backendUser?.id, "type:", typeof backendUser?.id);
+          console.log(
+            "[AuthProvider.login] Backend response:",
+            responseBody
+          );
 
-          if (!backendUser || typeof backendUser.email !== "string") {
-            return { error: "Unable to sign in." };
+          console.log(
+            "[AuthProvider.login] backendUser.id:",
+            backendUser?.id,
+            "type:",
+            typeof backendUser?.id
+          );
+
+          if (
+            !backendUser ||
+            typeof backendUser.email !== "string"
+          ) {
+            return {
+              error: "Unable to sign in.",
+            };
           }
 
           const frontendRole = normalizeRole(
-            typeof backendUser.role === "string" ? backendUser.role : undefined
+            typeof backendUser.role === "string"
+              ? backendUser.role
+              : undefined
           );
 
           if (!frontendRole) {
             return {
-              error: "Unable to sign in. Account role is not supported.",
+              error:
+                "Unable to sign in. Account role is not supported.",
             };
           }
 
@@ -124,102 +210,354 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               ...backendUser,
               email: backendUser.email,
               role: frontendRole,
-              name: typeof backendUser.name === "string" ? backendUser.name : undefined,
-              id: typeof backendUser.id === "number" ? backendUser.id : undefined,
+              name:
+                typeof backendUser.name === "string"
+                  ? backendUser.name
+                  : undefined,
+              id:
+                typeof backendUser.id === "number"
+                  ? backendUser.id
+                  : undefined,
             }) ?? {
               email: backendUser.email,
               role: frontendRole,
-              name: typeof backendUser.name === "string" ? backendUser.name : undefined,
-              id: typeof backendUser.id === "number" ? backendUser.id : undefined,
+              name:
+                typeof backendUser.name === "string"
+                  ? backendUser.name
+                  : undefined,
+              id:
+                typeof backendUser.id === "number"
+                  ? backendUser.id
+                  : undefined,
             };
 
-          console.log("[AuthProvider.login] normalizedUser:", normalizedUser);
-          saveAuthSession(normalizedUser, rememberMe);
-          setSession({ user: normalizedUser, isLoading: false });
-          router.push(ROLE_ROUTES[normalizedUser.role]);
+          console.log(
+            "[AuthProvider.login] normalizedUser:",
+            normalizedUser
+          );
+
+          saveAuthSession(
+            normalizedUser,
+            rememberMe
+          );
+
+          setSession({
+            user: normalizedUser,
+            isLoading: false,
+          });
+
+          router.push(
+            ROLE_ROUTES[normalizedUser.role]
+          );
+
           return {};
         }
 
         if (response.status === 401) {
           const message =
-            responseBody && typeof responseBody === "object" &&
-            typeof (responseBody as Record<string, unknown>).message === "string"
-              ? String((responseBody as Record<string, unknown>).message)
+            responseBody &&
+            typeof responseBody === "object" &&
+            typeof (
+              responseBody as Record<string, unknown>
+            ).message === "string"
+              ? String(
+                  (
+                    responseBody as Record<
+                      string,
+                      unknown
+                    >
+                  ).message
+                )
               : "Invalid email or password.";
-          return { error: message };
+
+          return {
+            error: message,
+          };
         }
 
         const message =
-          responseBody && typeof responseBody === "object" &&
-          typeof (responseBody as Record<string, unknown>).message === "string"
-            ? String((responseBody as Record<string, unknown>).message)
+          responseBody &&
+          typeof responseBody === "object" &&
+          typeof (
+            responseBody as Record<string, unknown>
+          ).message === "string"
+            ? String(
+                (
+                  responseBody as Record<
+                    string,
+                    unknown
+                  >
+                ).message
+              )
             : "Unable to connect to the server. Please try again.";
-        return { error: message };
+
+        return {
+          error: message,
+        };
       } catch {
-        return { error: "Unable to connect to the server. Please try again." };
+        return {
+          error:
+            "Unable to connect to the server. Please try again.",
+        };
       }
     },
     [router]
   );
 
+  // ---------------------------------------------------------
+  // REGISTER
+  // ---------------------------------------------------------
   const register = useCallback(
-    async (form: RegisterFormData, subscription?: ParentSubscription) => {
-      const result = await registerUser(form, subscription);
+    async (
+      form: RegisterFormData,
+      subscription?: ParentSubscription
+    ) => {
+      const result = await registerUser(
+        form,
+        subscription
+      );
+
       if (result.error || !result.user) {
-        return { error: result.error ?? "Unable to create account." };
+        return {
+          error:
+            result.error ??
+            "Unable to create account.",
+        };
       }
 
-      const normalizedUser = normalizeAuthUser({
-        ...result.user,
-        role: normalizeRole(result.user.role) ?? result.user.role,
-      }) ?? {
-        ...result.user,
-        role: normalizeRole(result.user.role) ?? result.user.role,
-      };
-      saveAuthSession(normalizedUser, true);
-      setSession({ user: normalizedUser, isLoading: false });
-      router.push(ROLE_ROUTES[normalizedUser.role]);
+      const normalizedUser =
+        normalizeAuthUser({
+          ...result.user,
+          role:
+            normalizeRole(result.user.role) ??
+            result.user.role,
+        }) ?? {
+          ...result.user,
+          role:
+            normalizeRole(result.user.role) ??
+            result.user.role,
+        };
+
+      saveAuthSession(
+        normalizedUser,
+        true
+      );
+
+      setSession({
+        user: normalizedUser,
+        isLoading: false,
+      });
+
+      router.push(
+        ROLE_ROUTES[normalizedUser.role]
+      );
+
       return {};
     },
     [router]
   );
 
-  const logout = useCallback(() => {
-    clearAuthSession();
-    setSession({ user: null, isLoading: false });
-    router.push("/login");
-  }, [router]);
-
+  // ---------------------------------------------------------
+  // SUBSCRIBE - BACKEND VERSION
+  // ---------------------------------------------------------
   const subscribe = useCallback(
-    async (subscription: ParentSubscription) => {
+    async (
+      subscription: ParentSubscription
+    ) => {
       if (!user) {
-        return { error: "You must be signed in to subscribe." };
+        return {
+          error:
+            "You must be signed in to subscribe.",
+        };
       }
 
-      const result = await updateSubscription(user.email, subscription);
-      if (result.error || !result.user) {
-        return { error: result.error ?? "Unable to update subscription." };
+      if (!user.id) {
+        return {
+          error:
+            "Your account ID is missing. Please log in again.",
+        };
       }
 
-      updateStoredUser(result.user);
-      setSession({ user: result.user, isLoading: false });
-      return {};
+      try {
+        console.log(
+          "[AuthProvider.subscribe] User:",
+          user
+        );
+
+        console.log(
+          "[AuthProvider.subscribe] Selected subscription:",
+          subscription
+        );
+
+        // ---------------------------------------------------
+        // 1. Get plans from backend
+        // ---------------------------------------------------
+        const backendPlans =
+          await getSubscriptionPlans();
+
+        console.log(
+          "[AuthProvider.subscribe] Backend plans:",
+          backendPlans
+        );
+
+        // ---------------------------------------------------
+        // 2. Find selected plan by NAME
+        //
+        // This is important because frontend planId can be
+        // "basic", "standard", "premium", etc., while the
+        // backend database uses numeric IDs.
+        // ---------------------------------------------------
+        const selectedBackendPlan =
+          backendPlans.find(
+            (plan) =>
+              String(plan.name).trim().toLowerCase() ===
+              String(subscription.planName)
+                .trim()
+                .toLowerCase()
+          );
+
+        if (!selectedBackendPlan) {
+          return {
+            error: `Subscription plan "${subscription.planName}" was not found in the backend.`,
+          };
+        }
+
+        console.log(
+          "[AuthProvider.subscribe] Selected backend plan:",
+          selectedBackendPlan
+        );
+
+        // ---------------------------------------------------
+        // 3. Prepare backend payload
+        // ---------------------------------------------------
+        const payload = {
+          userId: Number(user.id),
+
+          planId: Number(
+            selectedBackendPlan.id
+          ),
+
+          planName: selectedBackendPlan.name,
+
+          price: Number(
+            selectedBackendPlan.price
+          ),
+
+          status:
+            subscription.status || "active",
+
+          paymentMethod:
+            subscription.paymentMethod ||
+            "JazzCash",
+
+          startedAt:
+            subscription.startedAt ||
+            new Date().toISOString(),
+        };
+
+        console.log(
+          "[AuthProvider.subscribe] POST payload:",
+          payload
+        );
+
+        // ---------------------------------------------------
+        // 4. CREATE SUBSCRIPTION IN BACKEND
+        // ---------------------------------------------------
+        const createdSubscription =
+          await createSubscription(payload);
+
+        console.log(
+          "[AuthProvider.subscribe] Subscription created successfully:",
+          createdSubscription
+        );
+
+        // ---------------------------------------------------
+        // 5. Keep existing local user session alive.
+        //
+        // Actual subscription data is now stored in backend.
+        // SubscriptionPage loads the subscription from backend.
+        // ---------------------------------------------------
+        updateStoredUser(user);
+
+        setSession({
+          user,
+          isLoading: false,
+        });
+
+        return {};
+      } catch (error) {
+        console.error(
+          "[AuthProvider.subscribe] Error:",
+          error
+        );
+
+        return {
+          error:
+            error instanceof Error
+              ? error.message
+              : "Unable to create subscription.",
+        };
+      }
     },
     [user]
   );
 
+  // ---------------------------------------------------------
+  // LOGOUT
+  // ---------------------------------------------------------
+  const logout = useCallback(() => {
+    clearAuthSession();
+
+    setSession({
+      user: null,
+      isLoading: false,
+    });
+
+    router.push("/login");
+  }, [router]);
+
+  // ---------------------------------------------------------
+  // CONTEXT VALUE
+  // ---------------------------------------------------------
   const value = useMemo(
-    () => ({ user, isLoading, login, register, subscribe, logout }),
-    [user, isLoading, login, register, subscribe, logout]
+    () => ({
+      user,
+      isLoading,
+      login,
+      register,
+      completeAuthentication,
+      subscribe,
+      logout,
+    }),
+    [
+      user,
+      isLoading,
+      login,
+      register,
+      completeAuthentication,
+      subscribe,
+      logout,
+    ]
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
+// ---------------------------------------------------------
+// useAuth
+// ---------------------------------------------------------
 export function useAuth(): AuthContextValue {
   const context = useContext(AuthContext);
+
   if (!context) {
-    throw new Error("useAuth must be used within an AuthProvider");
+    throw new Error(
+      "useAuth must be used within an AuthProvider"
+    );
   }
+
   return context;
 }

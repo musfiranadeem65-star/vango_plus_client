@@ -3,7 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { CheckSquare, Eye, FileText, Trash2, UserRound } from "lucide-react";
 import type { Guardian } from "@/types/guardian";
-import { getGuardians, updateGuardianStatus } from "@/services/guardianService";
+import {
+  getGuardianDocumentUrl,
+  getGuardians,
+  updateGuardianStatus,
+} from "@/services/guardianService";
 
 const filterStyles = {
   All: "bg-[#0B5394] text-white",
@@ -49,6 +53,16 @@ export function GuardianApprovalsPage() {
     } finally {
       setIsLoading(false);
     }
+  }
+
+  function openIdentityDocument(path: string | null | undefined) {
+    const documentUrl = getGuardianDocumentUrl(path);
+    if (!documentUrl) {
+      setErrorMessage("No CNIC document is available for this guardian.");
+      return;
+    }
+
+    window.open(documentUrl, "_blank", "noopener,noreferrer");
   }
 
   const filteredRequests = useMemo(() => {
@@ -192,7 +206,11 @@ export function GuardianApprovalsPage() {
                             <p className="text-xs text-slate-500">Verified document</p>
                           </div>
                         </div>
-                        <button type="button" className="inline-flex items-center gap-1 text-sm font-semibold text-[#0B5394]">
+                        <button
+                          type="button"
+                          onClick={() => openIdentityDocument(request.identityDocumentPath)}
+                          className="inline-flex items-center gap-1 text-sm font-semibold text-[#0B5394]"
+                        >
                           <Eye size={15} />
                           View CNIC
                         </button>

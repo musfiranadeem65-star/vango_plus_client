@@ -10,9 +10,9 @@ import { Input } from "@/components/ui/Input";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { PasswordStrengthMeter } from "@/components/ui/PasswordStrengthMeter";
 import { StepIndicator } from "@/components/ui/StepIndicator";
+import { useAuth } from "@/components/auth/AuthProvider";
 import type { RegisterFormData } from "@/lib/auth/types";
 import { ROLE_ROUTES } from "@/lib/auth/constants";
-import { saveAuthSession } from "@/lib/auth/storage";
 import { formatPkr } from "@/lib/subscription/plans";
 import {
   getPasswordStrength,
@@ -58,6 +58,7 @@ const FREE_TRIAL_PLAN = {
 
 export default function RegisterPage() {
   const router = useRouter();
+  const { completeAuthentication } = useAuth();
   const [step, setStep] = useState(1);
   const [form, setForm] = useState<RegisterFormData>(initialForm);
   const [errors, setErrors] = useState<Partial<Record<keyof RegisterFormData, string>>>({});
@@ -235,7 +236,7 @@ export default function RegisterPage() {
         startedAt: new Date().toISOString(),
       });
 
-      saveAuthSession(
+      completeAuthentication(
         {
           id: createdUserId,
           email: form.email,
@@ -249,8 +250,7 @@ export default function RegisterPage() {
             paymentMethod: subscription.paymentMethod ?? "None",
             startedAt: subscription.startedAt ?? new Date().toISOString(),
           },
-        },
-        true
+        }
       );
 
       router.push(ROLE_ROUTES.parent);
@@ -455,6 +455,14 @@ export default function RegisterPage() {
           Sign In
         </Link>
       </p>
+      <div className="mt-3 text-center">
+        <Link
+          href="/"
+          className="inline-flex items-center justify-center rounded-md border border-primary px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2"
+        >
+          Back to Home
+        </Link>
+      </div>
     </AuthCard>
   );
 }

@@ -1,13 +1,24 @@
 export interface Subscription {
   id: number;
+  userId: number;
+  planId: number;
+
   parentName?: string;
   studentName?: string;
   planName?: string;
+
   price?: string | number;
+
   status: "Paid" | "Pending" | "Overdue" | string;
-  startedAt?: string; // ISO date
+
+  startedAt?: string;
   paymentMethod?: string;
-  // other optional fields returned by the API
+
+  jazzCashNumber?: string;
+  transactionId?: string;
+  paymentStatus?: string;
+  paidAt?: string;
+
   [key: string]: any;
 }
 

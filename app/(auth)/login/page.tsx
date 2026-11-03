@@ -1,16 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { AuthCard } from "@/components/auth/AuthCard";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { Input } from "@/components/ui/Input";
 import { PasswordInput } from "@/components/ui/PasswordInput";
-import { ROLE_LABELS } from "@/lib/auth/constants";
-import { DEMO_ACCOUNTS } from "@/lib/auth/mock-auth";
 import { validateEmail, validatePassword } from "@/lib/auth/validation";
+
+const REMEMBERED_EMAIL_KEY = "vango_remembered_email";
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -20,6 +20,15 @@ export default function LoginPage() {
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
   const [formError, setFormError] = useState<string | undefined>();
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    const savedEmail = localStorage.getItem(REMEMBERED_EMAIL_KEY);
+    if (savedEmail) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setEmail(savedEmail);
+      setRememberMe(true);
+    }
+  }, []);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -41,18 +50,15 @@ export default function LoginPage() {
     if (result.error) {
       setFormError(result.error);
       setIsSubmitting(false);
+    } else if (rememberMe) {
+      localStorage.setItem(REMEMBERED_EMAIL_KEY, email);
+    } else {
+      localStorage.removeItem(REMEMBERED_EMAIL_KEY);
     }
   }
 
-  function fillDemo(demoEmail: string, demoPassword: string) {
-    setEmail(demoEmail);
-    setPassword(demoPassword);
-    setErrors({});
-    setFormError(undefined);
-  }
-
   return (
-    <AuthCard title="Welcome back" subtitle="Sign in to your VanGo Plus account">
+    <AuthCard title="Sign In" subtitle="Sign in to your VanGo Plus account">
       <form onSubmit={handleSubmit} className="space-y-5" noValidate>
         {formError && (
           <div
@@ -108,23 +114,12 @@ export default function LoginPage() {
         </Link>
       </p>
 
-      <div className="mt-6 rounded-lg bg-primary/5 px-4 py-3 font-[family-name:var(--font-inter)]">
-        <p className="text-xs font-medium text-foreground">
-          Demo accounts (password: password)
-        </p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {DEMO_ACCOUNTS.map((account) => (
-            <button
-              key={account.email}
-              type="button"
-              onClick={() => fillDemo(account.email, account.password)}
-              className="rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/5"
-            >
-              {ROLE_LABELS[account.role]}
-            </button>
-          ))}
-        </div>
-      </div>
+      <Link
+        href="/"
+        className="mt-4 inline-flex h-11 w-full items-center justify-center rounded-lg border border-primary bg-transparent px-5 text-sm font-semibold text-primary transition-colors hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2"
+      >
+        Back to Home
+      </Link>
     </AuthCard>
   );
 }

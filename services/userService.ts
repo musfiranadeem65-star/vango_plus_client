@@ -72,6 +72,126 @@ export interface UserResponse {
   [key: string]: unknown;
 }
 
+export interface UserProfile {
+  id: number;
+  name: string;
+  email: string;
+  phone: string;
+  [key: string]: unknown;
+}
+
+export interface UpdateUserProfilePayload {
+  name: string;
+  email: string;
+  phone: string;
+}
+
+export interface NotificationPreferences {
+  emailAlerts: boolean;
+  smsAlerts: boolean;
+}
+
+async function parseUserError(response: Response, fallback: string): Promise<string> {
+  try {
+    const body = await response.json();
+
+    if (typeof body?.message === "string") return body.message;
+    if (typeof body?.error === "string") return body.error;
+  } catch {
+    // Ignore non-JSON error responses.
+  }
+
+  return fallback;
+}
+
+export async function getUserProfile(userId: number): Promise<UserProfile> {
+  const response = await fetch(`${API_BASE_URL}/api/User/${userId}`, {
+    method: "GET",
+    headers: { "Content-Type": "application/json" },
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw new Error(await parseUserError(response, "Unable to load your profile."));
+  }
+
+  return response.json();
+}
+
+export async function updateUserProfile(
+  userId: number,
+  payload: UpdateUserProfilePayload
+): Promise<UserProfile> {
+  const response = await fetch(`${API_BASE_URL}/api/User/${userId}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    throw new Error(await parseUserError(response, "Unable to save your profile."));
+  }
+
+  if (response.status === 204) {
+    return { id: userId, ...payload };
+  }
+
+  return response.json();
+}
+
+export async function getNotificationPreferences(
+  userId: number
+): Promise<NotificationPreferences> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/User/${userId}/notification-preferences`,
+    {
+      method: "GET",
+      headers: { "Content-Type": "application/json" },
+      cache: "no-store",
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error(
+      await parseUserError(
+        response,
+        "Unable to load notification preferences."
+      )
+    );
+  }
+
+  if (response.status === 204) {
+    return payload;
+  }
+
+  return response.json();
+}
+
+export async function updateNotificationPreferences(
+  userId: number,
+  payload: NotificationPreferences
+): Promise<NotificationPreferences> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/User/${userId}/notification-preferences`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error(
+      await parseUserError(
+        response,
+        "Unable to save notification preferences."
+      )
+    );
+  }
+
+  return response.json();
+}
+
 function normalizeUserResponse(user: unknown): UserResponse | null {
   if (!user || typeof user !== "object") return null;
 
