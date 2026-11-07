@@ -32,6 +32,34 @@ import {
   getSubscriptionPlans,
 } from "@/services/subscriptionService";
 
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL ?? "https://localhost:7270";
+
+/**
+ * Signs in and returns the token, or null when the credentials are refused.
+ * Used after registration, where the account exists but the session does not
+ * have a token yet.
+ */
+async function fetchLoginToken(
+  email: string,
+  password: string
+): Promise<string | null> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/User/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+
+    if (!response.ok) return null;
+
+    const body = (await response.json()) as { token?: unknown };
+    return typeof body.token === "string" && body.token ? body.token : null;
+  } catch {
+    return null;
+  }
+}
+
 interface AuthContextValue {
   user: AuthUser | null;
   isLoading: boolean;
@@ -47,7 +75,11 @@ interface AuthContextValue {
     subscription?: ParentSubscription
   ) => Promise<{ error?: string }>;
 
-  completeAuthentication: (user: AuthUser) => void;
+  completeAuthentication: (
+    user: AuthUser,
+    rememberMe: boolean,
+    token: string
+  ) => void;
 
   subscribe: (
     subscription: ParentSubscription
@@ -88,18 +120,27 @@ export function AuthProvider({
 
   const { user, isLoading } = session;
 
-  const completeAuthentication = useCallback((authenticatedUser: AuthUser) => {
-    const normalizedUser = normalizeAuthUser(authenticatedUser);
-    if (!normalizedUser) {
-      throw new Error("Unable to establish an authenticated session.");
-    }
+  const completeAuthentication = useCallback(
+    (
+      authenticatedUser: AuthUser,
+      rememberMe: boolean,
+      token: string
+    ) => {
+      if (!token.trim()) return;
 
-    saveAuthSession(normalizedUser, true);
-    setSession({
-      user: normalizedUser,
-      isLoading: false,
-    });
-  }, []);
+      const normalizedUser = normalizeAuthUser(authenticatedUser);
+      if (!normalizedUser) {
+        throw new Error("Unable to establish an authenticated session.");
+      }
+
+      saveAuthSession(normalizedUser, rememberMe, token);
+      setSession({
+        user: normalizedUser,
+        isLoading: false,
+      });
+    },
+    []
+  );
 
   // ---------------------------------------------------------
   // LOAD AUTH SESSION
@@ -140,8 +181,7 @@ export function AuthProvider({
       rememberMe: boolean
     ) => {
       const apiBaseUrl =
-        process.env.NEXT_PUBLIC_API_URL ??
-        "https://localhost:7270";
+        API_BASE_URL;
 
       try {
         const response = await fetch(
@@ -192,6 +232,15 @@ export function AuthProvider({
             };
           }
 
+          const token =
+            typeof backendUser.token === "string" ? backendUser.token : "";
+
+          if (!token) {
+            return {
+              error: "Unable to sign in. The server did not return a token.",
+            };
+          }
+
           const frontendRole = normalizeRole(
             typeof backendUser.role === "string"
               ? backendUser.role
@@ -238,7 +287,8 @@ export function AuthProvider({
 
           saveAuthSession(
             normalizedUser,
-            rememberMe
+            rememberMe,
+            token
           );
 
           setSession({
@@ -325,33 +375,25 @@ export function AuthProvider({
         };
       }
 
-      const normalizedUser =
-        normalizeAuthUser({
-          ...result.user,
-          role:
-            normalizeRole(result.user.role) ??
-            result.user.role,
-        }) ?? {
-          ...result.user,
-          role:
-            normalizeRole(result.user.role) ??
-            result.user.role,
+      const normalizedUser = normalizeAuthUser({
+        ...result.user,
+        role: normalizeRole(result.user.role) ?? result.user.role,
+      }) ?? {
+        ...result.user,
+        role: normalizeRole(result.user.role) ?? result.user.role,
+      };
+
+      const token = await fetchLoginToken(form.email, form.password);
+
+      if (!token) {
+        return {
+          error: "Your account was created. Please sign in to continue.",
         };
+      }
 
-      saveAuthSession(
-        normalizedUser,
-        true
-      );
-
-      setSession({
-        user: normalizedUser,
-        isLoading: false,
-      });
-
-      router.push(
-        ROLE_ROUTES[normalizedUser.role]
-      );
-
+      saveAuthSession(normalizedUser, true, token);
+      setSession({ user: normalizedUser, isLoading: false });
+      router.push(ROLE_ROUTES[normalizedUser.role]);
       return {};
     },
     [router]

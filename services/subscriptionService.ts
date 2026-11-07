@@ -1,7 +1,7 @@
-import type {
-  Subscription,
-  SubscriptionStatusPayload,
-} from "@/types/subscription";
+import { authFetch } from "@/lib/api/authFetch";
+
+import type { Subscription, SubscriptionStatusPayload } from "@/types/subscription";
+
 
 const API_BASE_URL = "https://localhost:7270";
 
@@ -30,7 +30,7 @@ export interface SubscriptionCreatePayload {
 
 // Get all subscriptions
 export async function getSubscriptions(): Promise<Subscription[]> {
-  const res = await fetch(`${API_BASE_URL}/api/subscriptions`, {
+  const res = await authFetch(`${API_BASE_URL}/api/subscriptions`, {
     method: "GET",
     headers: {
       "Content-Type": "application/json",
@@ -47,20 +47,13 @@ export async function getSubscriptions(): Promise<Subscription[]> {
   return res.json();
 }
 
-// Get all subscription plans
-export async function getSubscriptionPlans(): Promise<
-  SubscriptionPlan[]
-> {
-  const res = await fetch(
-    `${API_BASE_URL}/api/subscription/plans`,
-    {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      cache: "no-store",
-    }
-  );
+export async function getSubscriptionPlans(): Promise<SubscriptionPlan[]> {
+  const res = await authFetch(`${API_BASE_URL}/api/subscription/plans`, {
+    method: "GET",
+    headers: { "Content-Type": "application/json" },
+    cache: "no-store",
+  });
+
 
   if (!res.ok) {
     let errorMessage =
@@ -130,7 +123,7 @@ export async function getSubscriptionByUserId(
 export async function createSubscription(
   payload: SubscriptionCreatePayload
 ): Promise<Subscription> {
-  const res = await fetch(`${API_BASE_URL}/api/subscriptions`, {
+  const res = await authFetch(`${API_BASE_URL}/api/subscriptions`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -189,20 +182,13 @@ export async function createSubscription(
   }
 }
 
-// Get subscription by subscription ID
-export async function getSubscriptionById(
-  id: number
-): Promise<Subscription> {
-  const res = await fetch(
-    `${API_BASE_URL}/api/subscriptions/${id}`,
-    {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      cache: "no-store",
-    }
-  );
+export async function getSubscriptionById(id: number): Promise<Subscription> {
+  const res = await authFetch(`${API_BASE_URL}/api/subscriptions/${id}`, {
+    method: "GET",
+    headers: { "Content-Type": "application/json" },
+    cache: "no-store",
+  });
+
 
   if (!res.ok) {
     throw new Error(
@@ -213,21 +199,13 @@ export async function getSubscriptionById(
   return res.json();
 }
 
-// Update subscription status
-export async function updateSubscriptionStatus(
-  id: number,
-  payload: SubscriptionStatusPayload
-): Promise<void> {
-  const res = await fetch(
-    `${API_BASE_URL}/api/subscriptions/${id}/status`,
-    {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(payload),
-    }
-  );
+export async function updateSubscriptionStatus(id: number, payload: SubscriptionStatusPayload): Promise<void> {
+  const res = await authFetch(`${API_BASE_URL}/api/subscriptions/${id}/status`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+
 
   if (res.status !== 204 && res.status !== 200) {
     let errorMessage =
