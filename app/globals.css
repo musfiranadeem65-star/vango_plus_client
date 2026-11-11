@@ -89,14 +89,6 @@ body {
   font-family: var(--font-plus-jakarta), system-ui, sans-serif;
 }
 
-.material-symbols-outlined {
-  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
-  user-select: none;
-}
-
-.material-symbols-outlined.filled {
-  font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 24;
-}
 
 /* Numbered markers for the route map.
    Leaflet builds its markers as plain DOM outside React, so these cannot be
@@ -121,3 +113,4 @@ body {
 .leaflet-container {
   z-index: 0;
 }
+
