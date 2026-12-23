@@ -12,6 +12,7 @@ import {
   Search,
   Settings,
   UsersRound,
+  UserCheck,
   type LucideIcon,
 } from "lucide-react";
 
@@ -36,6 +37,7 @@ const icons: Record<string, LucideIcon> = {
   search: Search,
   settings: Settings,
   verified: BadgeCheck,
+  how_to_reg: UserCheck,
 };
 
 export function Icon({ name, className, filled = false, size = 24 }: IconProps) {

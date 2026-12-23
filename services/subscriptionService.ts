@@ -83,7 +83,7 @@ export async function getSubscriptionPlans(): Promise<SubscriptionPlan[]> {
 export async function getSubscriptionByUserId(
   userId: number
 ): Promise<Subscription | null> {
-  const res = await fetch(
+  const res = await authFetch(
     `${API_BASE_URL}/api/subscriptions/users/${userId}/subscription`,
     {
       method: "GET",

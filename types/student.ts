@@ -5,4 +5,5 @@ export interface Student {
   grade: string;
   section: string;
   status: string;
+  schoolName?: string | null;
 }

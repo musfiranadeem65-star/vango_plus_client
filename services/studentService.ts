@@ -135,10 +135,11 @@ function normalizeStudents(value: unknown): Student[] {
     const grade = String(record.grade ?? record.Grade ?? "");
     const section = String(record.section ?? record.Section ?? "");
     const status = String(record.status ?? record.Status ?? "");
+    const schoolName = String(record.schoolName ?? record.SchoolName ?? "").trim();
     const parentUserId = Number(record.parentUserId ?? record.ParentUserId ?? 0);
     
     console.log("[normalizeStudents] Item", index, "parsed values:", {
-      id, name, grade, section, status, parentUserId
+      id, name, grade, section, status, schoolName, parentUserId
     });
     
     if (!Number.isFinite(id) || !id) {
@@ -158,6 +159,7 @@ function normalizeStudents(value: unknown): Student[] {
       grade,
       section,
       status,
+      schoolName,
     };
     
     console.log("[normalizeStudents] Item", index, "accepted as:", student);
@@ -226,6 +228,7 @@ export interface StudentCreatePayload {
   name: string;
   grade: string;
   section: string;
+  schoolName: string | null;
   status: string;
 }
 

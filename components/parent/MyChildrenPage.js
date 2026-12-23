@@ -70,6 +70,7 @@ function mapStudentToChild(student, accent) {
     id: String(student.id),
     name: student.name,
     grade: student.grade || "Unassigned",
+    schoolName: String(student?.schoolName ?? student?.SchoolName ?? "").trim(),
     initials: getInitials(student.name),
     accent,
     status,
@@ -156,6 +157,7 @@ export default function MyChildrenPage() {
 
   const [formName, setFormName] = useState("");
   const [formGrade, setFormGrade] = useState("");
+  const [formSchoolName, setFormSchoolName] = useState("");
 
   const [loadingChildren, setLoadingChildren] = useState(true);
   const [childrenError, setChildrenError] = useState(null);
@@ -563,6 +565,11 @@ export default function MyChildrenPage() {
   /* -------------------------------------------------------
      ADD CHILD
   ------------------------------------------------------- */
+  function closeAddChildModal() {
+    setFormSchoolName("");
+    setAddChildOpen(false);
+  }
+
   async function handleAddChild() {
     const name = formName.trim();
 
@@ -579,6 +586,7 @@ export default function MyChildrenPage() {
         name,
         grade: formGrade.trim() || "Unassigned",
         section: formGrade.trim() || "Unassigned",
+        schoolName: formSchoolName.trim() || null,
         status: "Pending",
       };
 
@@ -595,7 +603,7 @@ export default function MyChildrenPage() {
 
       setFormName("");
       setFormGrade("");
-      setAddChildOpen(false);
+      closeAddChildModal();
     } catch (error) {
       setSaveChildrenError(
         error instanceof Error
@@ -760,6 +768,12 @@ export default function MyChildrenPage() {
                         {child.grade}
                       </p>
 
+                      {child.schoolName ? (
+                        <p className="mt-0.5 truncate font-[family-name:var(--font-inter)] text-xs font-medium text-on-surface-variant">
+                          {child.schoolName}
+                        </p>
+                      ) : null}
+
                       <div className="mt-2 flex items-center gap-1.5 text-xs font-medium text-on-surface-variant">
                         {child.routeAssigned ? (
                           <Bus
@@ -812,6 +826,12 @@ export default function MyChildrenPage() {
                 <p className="font-[family-name:var(--font-inter)] text-sm font-medium text-on-surface-variant">
                   {selected.grade}
                 </p>
+
+                {selected.schoolName ? (
+                  <p className="font-[family-name:var(--font-inter)] text-sm font-medium text-on-surface-variant">
+                    School: {selected.schoolName}
+                  </p>
+                ) : null}
               </div>
             </div>
 
@@ -965,9 +985,7 @@ export default function MyChildrenPage() {
           <button
             type="button"
             aria-label="Close"
-            onClick={() =>
-              setAddChildOpen(false)
-            }
+            onClick={closeAddChildModal}
             className="absolute inset-0 bg-black/40 backdrop-blur-sm"
           />
 
@@ -981,9 +999,7 @@ export default function MyChildrenPage() {
 
               <button
                 type="button"
-                onClick={() =>
-                  setAddChildOpen(false)
-                }
+                onClick={closeAddChildModal}
                 className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition hover:bg-surface-container-low"
                 aria-label="Close"
               >
@@ -1033,6 +1049,22 @@ export default function MyChildrenPage() {
                 />
               </div>
 
+              <div>
+                <label className="font-[family-name:var(--font-inter)] text-sm font-semibold text-foreground">
+                  School Name
+                </label>
+
+                <input
+                  type="text"
+                  value={formSchoolName}
+                  onChange={(e) =>
+                    setFormSchoolName(e.target.value)
+                  }
+                  placeholder="Enter school's name"
+                  className="mt-2 w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-sm text-foreground outline-none transition focus:border-primary focus:ring-1 focus:ring-primary"
+                />
+              </div>
+
               {saveChildrenError ? (
                 <p className="rounded-xl bg-red-50 p-3 text-xs font-medium text-red-700">
                   {saveChildrenError}
@@ -1054,9 +1086,7 @@ export default function MyChildrenPage() {
 
                 <button
                   type="button"
-                  onClick={() =>
-                    setAddChildOpen(false)
-                  }
+                  onClick={closeAddChildModal}
                   className="rounded-xl border border-border px-5 py-2.5 text-sm font-semibold text-foreground transition hover:bg-surface-container-low"
                 >
                   Cancel

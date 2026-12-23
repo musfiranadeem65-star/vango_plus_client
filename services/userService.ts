@@ -110,7 +110,7 @@ async function parseUserError(response: Response, fallback: string): Promise<str
 }
 
 export async function getUserProfile(userId: number): Promise<UserProfile> {
-  const response = await fetch(`${API_BASE_URL}/api/User/${userId}`, {
+  const response = await authFetch(`${API_BASE_URL}/api/User/${userId}`, {
     method: "GET",
     headers: { "Content-Type": "application/json" },
     cache: "no-store",
@@ -127,7 +127,7 @@ export async function updateUserProfile(
   userId: number,
   payload: UpdateUserProfilePayload
 ): Promise<UserProfile> {
-  const response = await fetch(`${API_BASE_URL}/api/User/${userId}`, {
+  const response = await authFetch(`${API_BASE_URL}/api/User/${userId}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -147,7 +147,7 @@ export async function updateUserProfile(
 export async function getNotificationPreferences(
   userId: number
 ): Promise<NotificationPreferences> {
-  const response = await fetch(
+  const response = await authFetch(
     `${API_BASE_URL}/api/User/${userId}/notification-preferences`,
     {
       method: "GET",
@@ -166,7 +166,7 @@ export async function getNotificationPreferences(
   }
 
   if (response.status === 204) {
-    return payload;
+    return { emailAlerts: true, smsAlerts: true };
   }
 
   return response.json();
@@ -176,7 +176,7 @@ export async function updateNotificationPreferences(
   userId: number,
   payload: NotificationPreferences
 ): Promise<NotificationPreferences> {
-  const response = await fetch(
+  const response = await authFetch(
     `${API_BASE_URL}/api/User/${userId}/notification-preferences`,
     {
       method: "PUT",
